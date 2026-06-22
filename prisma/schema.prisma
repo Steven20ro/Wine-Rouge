@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String                @id @default(cuid())
+  name                 String?
+  email                String                @unique
+  emailVerified        DateTime?
+  image                String?
+  role                 String                @default("user")
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  accounts             Account[]
+  sessions             Session[]
+  addresses            Address[]
+  orders               Order[]
+  wishlistItems        WishlistItem[]
+  subscription         Subscription?
+  raffleParticipations RaffleParticipation[]
+  raffleWins           RaffleWinner[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Wine {
+  id           String         @id @default(cuid())
+  wineRef      String         @unique
+  name         String
+  domaine      String
+  region       String
+  country      String
+  appellation  String
+  vintage      Int
+  volume       Int
+  grape        String
+  alcohol      Float
+  garde        String
+  price        Float
+  rating       Float          @default(0)
+  color        String
+  tasting      String
+  bio          Boolean        @default(false)
+  coup_de_coeur Boolean       @default(false)
+  stock        Int            @default(0)
+  image        String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  notes        WineNote[]
+  pairings     WinePairing[]
+  orderItems   OrderItem[]
+  wishlistItems WishlistItem[]
+  raffles      Raffle[]
+}
+
+model WineNote {
+  id     String @id @default(cuid())
+  wineId String
+  label  String
+  score  Int
+  wine   Wine   @relation(fields: [wineId], references: [id], onDelete: Cascade)
+}
+
+model WinePairing {
+  id      String @id @default(cuid())
+  wineId  String
+  pairing String
+  wine    Wine   @relation(fields: [wineId], references: [id], onDelete: Cascade)
+}
+
+model Domain {
+  id      String @id @default(cuid())
+  num     String @unique
+  name    String
+  country String
+  region  String
+  sub     String
+  desc    String
+  count   Int    @default(0)
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  firstName  String
+  lastName   String
+  line1      String
+  line2      String?
+  city       String
+  postalCode String
+  country    String
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders     Order[]
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String
+  addressId       String?
+  status          String      @default("pending")
+  totalAmount     Float
+  currency        String      @default("EUR")
+  stripePaymentId String?
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  user            User        @relation(fields: [userId], references: [id])
+  address         Address?    @relation(fields: [addressId], references: [id])
+  items           OrderItem[]
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  orderId   String
+  wineId    String
+  quantity  Int
+  unitPrice Float
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  wine      Wine   @relation(fields: [wineId], references: [id])
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  wineId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wine      Wine     @relation(fields: [wineId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, wineId])
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String?
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model NewsletterSubscriber {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  subscribedAt DateTime @default(now())
+  unsubscribedAt DateTime?
+  active      Boolean   @default(true)
+}
+
+model SubscriptionTier {
+  id          String         @id @default(cuid())
+  name        String         @unique
+  price       Float
+  highlighted Boolean        @default(false)
+  features    String[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                   String           @id @default(cuid())
+  userId               String           @unique
+  tierId               String
+  status               String           @default("active")
+  stripeSubscriptionId String?
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean          @default(false)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tier                 SubscriptionTier @relation(fields: [tierId], references: [id])
+}
+
+model Raffle {
+  id           String                @id @default(cuid())
+  name         String
+  description  String
+  prizeWineId  String
+  prizeValue   Float
+  drawDate     DateTime
+  status       String                @default("open")
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  prizeWine    Wine                  @relation(fields: [prizeWineId], references: [id])
+  participations RaffleParticipation[]
+  winner       RaffleWinner?
+}
+
+model RaffleParticipation {
+  id          String   @id @default(cuid())
+  raffleId    String
+  userId      String
+  tickets     Int      @default(1)
+  createdAt   DateTime @default(now())
+  raffle      Raffle   @relation(fields: [raffleId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([raffleId, userId])
+}
+
+model RaffleWinner {
+  id        String   @id @default(cuid())
+  raffleId  String   @unique
+  userId    String
+  drawnAt   DateTime @default(now())
+  claimed   Boolean  @default(false)
+  raffle    Raffle   @relation(fields: [raffleId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+}
